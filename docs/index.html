@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tube RTD Findings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical findings report for a CFD research group
+   IDEA an audit report: verdict first, the evidence plots follow in the order the work was done
+   PICTURE front-timing range chart: rise-start and peak error of each method's best run, with its OpenFOAM cost
+   COLOUR white ground, ink #101418, slate rules, yellow slab only behind the recommended setup, blue for method marks
+   TYPE Manrope 800 titles + Manrope text
+   LAYOUT laptop: title and verdict across the top, range chart full width beneath; phone: stacked rows */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9ecef);--mute:light-dark(#56606b,#9aa4ae);--rule:light-dark(#dde1e5,#2a3138);--panel:light-dark(#f4f6f8,#171d23);--blue:light-dark(#1f5fbf,#6ea4ff);--red:light-dark(#c2362f,#ff8a80);--yel:#ffd84a;--yink:#101418}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.band+.band{border-top:1px solid var(--rule)}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;max-width:20ch}
+h2{font-size:clamp(24px,2.8vw,32px);line-height:1.1;letter-spacing:-.015em;font-weight:800;margin:0 0 12px;max-width:34ch}
+h3{font-size:18px;margin:26px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;max-width:64ch}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin:18px 0 0;font-size:15px}
+nav a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule)}
+nav a:hover{border-color:var(--ink)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+figure{margin:18px 0 6px}
+figure a{display:block;background:#fff;border:1px solid var(--rule);border-radius:6px;padding:6px}
+figure img{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:90ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--mute)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.pick td{background:color-mix(in srgb,var(--yel) 35%,transparent)}
+.chart{margin-top:22px;border:1px solid var(--rule);border-radius:8px;padding:16px 18px;background:var(--panel)}
+.chart h3{margin:0 0 2px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 7.5em;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule)}
+.row:last-of-type{border-bottom:0}
+.row .name{font-size:15px;line-height:1.3}
+.row .name small{display:block;color:var(--mute);font-size:13px}
+.row .cost{font-size:15px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .cost small{display:block;color:var(--mute);font-size:13px}
+.row.pick{background:var(--yel);color:var(--yink);border-radius:6px;padding-inline:10px;margin-inline:-10px}
+.row.pick small{color:#3b3f44}
+.track{position:relative;height:38px}
+.track .zero{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.55}
+.track .tick{position:absolute;top:0;bottom:0;width:1px;background:var(--rule)}
+.row.pick .tick{background:rgba(0,0,0,.15)}
+.track .span{position:absolute;top:17px;height:4px;background:var(--blue);border-radius:2px}
+.track .dot{position:absolute;top:11px;width:16px;height:16px;border-radius:50%;transform:translateX(-50%);border:3px solid var(--blue);background:var(--bg)}
+.track .dot.pk{background:var(--blue)}
+.track .lab{position:absolute;top:22px;font-size:12px;white-space:nowrap;transform:translateX(-50%);color:var(--mute);margin-top:10px}
+.row.pick .dot{background:var(--yel)}
+.row.pick .dot.pk{background:var(--blue)}
+.row.pick .lab{color:#3b3f44}
+.axis{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 7.5em;gap:14px;font-size:13px;color:var(--mute)}
+.axis .ax{position:relative;height:18px}
+.axis .ax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;color:var(--mute);margin-top:8px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid var(--blue);vertical-align:-2px;margin-right:6px}
+.key i.f{background:var(--blue)}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:14px;margin-top:14px}
+.verdict div{border-top:3px solid var(--ink);padding-top:8px}
+.verdict b{display:block;font-size:22px;letter-spacing:-.01em}
+.verdict span{font-size:14px;color:var(--mute)}
+.formula{font-size:17px;background:var(--panel);border-left:3px solid var(--blue);padding:10px 14px;margin:10px 0 14px;max-width:72ch;overflow-wrap:anywhere}
+.slab{background:var(--yel);color:var(--yink);border-radius:8px;padding:18px 20px;margin:14px 0}
+.slab h3{margin-top:0}
+.slab ul{margin:6px 0 0;padding-left:20px}
+ul{padding-left:20px;max-width:74ch}
+li{margin:4px 0}
+code{font-size:14px;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.slab code{background:rgba(0,0,0,.08)}
+@media(max-width:820px){.cols,.cols3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row,.axis{grid-template-columns:minmax(0,1fr)}.axis>div:first-child,.axis>div:last-child{display:none}.row .cost{text-align:left}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>Getting a sharp RTD front in OpenFOAM for laminar tube flow</h1>
+<p class="lede">The analytical RTD jumps straight from zero to its peak at τ/2, but first-order OpenFOAM settings smear that jump over tens of milliseconds. The best trade-off was <b>backward in time + Gauss SuperBee</b> at <b>Courant number 0.085</b>. It puts the rise within 1.2 ms of the analytical front and the peak within 3.4 ms. It costs 2.4 h in OpenFOAM, about 35× less than the next-best options.</p>
+<nav><a href="#problem">Problem</a><a href="#tubes">Tubes</a><a href="#ring">Ring model</a><a href="#first">First-order modelling</a><a href="#schemes">Second-order schemes</a><a href="#conclusion">Conclusion</a><a href="#run">Run it yourself</a></nav>
+
+<div class="chart" aria-label="Front timing error and cost of each method's best run">
+<h3>Each method's best run: how early the RTD starts to rise (○) and how late it peaks (●)</h3>
+<p class="small mute" style="margin:0 0 6px">Milliseconds from the analytical front at τ/2 = 0.566 s (4.9 mm × 300 mm tube, D = 0). Closer to 0 is sharper. Right: OpenFOAM wall time for flow + particle transport on 6 cores.</p>
+<div class="axis"><div></div><div class="ax" id="ax"></div><div style="text-align:right">OpenFOAM time</div></div>
+<div id="rows"></div>
+<div class="key"><span><i></i>rise start (E reaches 1% of peak)</span><span><i class="f"></i>peak of E</span><span>highlighted = recommended setup</span></div>
+</div>
+</div>
+</header>
+
+<section class="band" id="problem"><div class="wrap cols">
+<div>
+<h2>The problem: numerical smearing of a step through a tube</h2>
+<p>Particle penetration through silicone sampling tubes is modelled with OpenFOAM: a laminar flow solve, then scalar transport of particle concentration. A step change in inlet concentration should reach the outlet as the laminar residence-time distribution (RTD).</p>
+<p>With no diffusion (D = 0) the exact answer is known. Fluid on the axis moves at twice the mean velocity, so nothing arrives before τ/2. Then E jumps to its maximum and decays:</p>
+<div class="formula">E(t) = τ² / (2t³) for t ≥ τ/2, &nbsp;peak 4/τ, &nbsp;τ = L/U</div>
+<p>That discontinuity is a hard test for a numerical scheme. Every scheme smears it, and some also overshoot or ripple. The question was which time scheme, divergence scheme, mesh and time step reproduce the jump closely at an affordable cost.</p>
+</div>
+<div>
+<h3 style="margin-top:6px">How accuracy is measured</h3>
+<ul>
+<li><b>Rise start:</b> the first time E reaches 1% of 4/τ, minus τ/2. Negative means the front arrives early (smeared forward).</li>
+<li><b>Peak time:</b> the time of maximum E, minus τ/2.</li>
+<li><b>L1:</b> ∫|E − E<sub>analytical</sub>| dt over 0–2 s, an overall error.</li>
+<li>The outlet signal is flow-weighted, and E = dF/dt.</li>
+</ul>
+<p class="small mute">Most plots below come from either OpenFOAM or the C ring model, explained before the first-order results.</p>
+</div>
+</div></section>
+
+<section class="band" id="tubes"><div class="wrap">
+<h2>Two tubes: 960 mm first, then 300 mm for the scheme work</h2>
+<p>Both tubes are 4.9 mm ID at 0.3 L/min (mean velocity 0.265 m/s, Re ≈ 84) on a 2° axisymmetric wedge.</p>
+<div class="scroll"><table>
+<thead><tr><th>Tube</th><th>Length</th><th>τ</th><th>Front at τ/2</th><th>Analytical peak 4/τ</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td>A</td><td class="n">960 mm</td><td class="n">3.620 s</td><td class="n">1.810 s</td><td class="n">1.105 1/s</td><td>First-order (Euler) time-step and mesh refinement in OpenFOAM, with a fully developed (cyclic) inlet</td></tr>
+<tr><td>B</td><td class="n">300 mm</td><td class="n">1.131 s</td><td class="n">0.566 s</td><td class="n">3.535 1/s</td><td>Second-order scheme screening (ring model) and OpenFOAM validation, with imposed Poiseuille flow</td></tr>
+</tbody></table></div>
+<p class="small mute">The shorter tube cuts the simulated time by 3.2×. The results carry over between tubes through the dimensionless numbers in the conclusion.</p>
+</div></section>
+
+<section class="band" id="ring"><div class="wrap cols">
+<div>
+<h2>The ring model: OpenFOAM's calculation, split into independent rings</h2>
+<p>With no diffusion (D = 0) and fully developed flow, nothing moves between radial cells. There is no radial velocity and no radial diffusion. Each radial row of OpenFOAM cells, an annular <b>ring</b>, is then its own 1-D advection problem along the tube, moving at its own Poiseuille speed u = 2U(1 − r²/R²).</p>
+<p>The ring model is a short C program that solves each ring exactly the way OpenFOAM does:</p>
+<ul>
+<li>The same implicit matrix and divergence-scheme weights.</li>
+<li>The same TVD limiters, applied from the old-time field as with 0 correctors.</li>
+<li>Euler, backward or Crank–Nicolson in time.</li>
+</ul>
+<p>The outlet signal is the flow-weighted sum over all rings, F(t), and E = dF/dt, just as OpenFOAM's outlet <code>surfaceFieldValue</code> gives.</p>
+<p><b>Why it matters:</b> it agrees with OpenFOAM to 3×10⁻⁵ in F, yet runs in seconds to minutes instead of hours. That made it possible to screen 44 scheme pairs and hundreds of meshes and time steps. OpenFOAM was then run only for the chosen settings, to confirm them.</p>
+</div>
+<figure style="margin-top:4px">
+<svg viewBox="0 0 560 330" role="img" aria-label="Tube cross-section split into rings, each unrolled into a 1-D row of cells moving at its own speed" style="width:100%;height:auto;display:block">
+<style>.t{font:14px Manrope,system-ui,sans-serif;fill:var(--ink)}.m{font:13px Manrope,system-ui,sans-serif;fill:var(--mute)}</style>
+<g transform="translate(95,165)">
+<circle r="80" fill="none" stroke="var(--ink)" stroke-width="2"/>
+<circle r="80" fill="var(--blue)" opacity=".08"/>
+<circle r="64" fill="none" stroke="var(--blue)" stroke-width="1.5"/>
+<circle r="45" fill="none" stroke="var(--blue)" stroke-width="1.5"/>
+<circle r="24" fill="none" stroke="var(--blue)" stroke-width="1.5"/>
+<circle r="24" fill="var(--blue)" opacity=".35"/>
+<path d="M45 0A45 45 0 0 1 -45 0A45 45 0 0 1 45 0M24 0A24 24 0 0 0 -24 0A24 24 0 0 0 24 0" fill="var(--blue)" opacity=".2" fill-rule="evenodd"/>
+<text class="m" x="0" y="112" text-anchor="middle">tube cross-section</text>
+<text class="m" x="0" y="-96" text-anchor="middle">each ring = 1 radial cell row</text>
+</g>
+<g class="rows">
+<text class="t" x="215" y="58">ring at axis, r/R ≈ 0</text>
+<g transform="translate(215,68)"><rect width="300" height="22" fill="var(--blue)" opacity=".35"/><path d="M0 0v22M30 0v22M60 0v22M90 0v22M120 0v22M150 0v22M180 0v22M210 0v22M240 0v22M270 0v22M300 0v22" stroke="var(--bg)" stroke-width="2"/><path d="M8 34h150" stroke="var(--blue)" stroke-width="3"/><path d="M158 34l-9-5v10z" fill="var(--blue)"/><text class="m" x="168" y="38">u = 2U, arrives first at τ/2</text></g>
+<text class="t" x="215" y="142">mid ring, r/R ≈ 0.6</text>
+<g transform="translate(215,152)"><rect width="300" height="22" fill="var(--blue)" opacity=".2"/><path d="M0 0v22M30 0v22M60 0v22M90 0v22M120 0v22M150 0v22M180 0v22M210 0v22M240 0v22M270 0v22M300 0v22" stroke="var(--bg)" stroke-width="2"/><path d="M8 34h96" stroke="var(--blue)" stroke-width="3"/><path d="M104 34l-9-5v10z" fill="var(--blue)"/><text class="m" x="114" y="38">u = 1.28U, arrives at 0.78τ</text></g>
+<text class="t" x="215" y="226">wall ring, r/R ≈ 0.95</text>
+<g transform="translate(215,236)"><rect width="300" height="22" fill="var(--blue)" opacity=".08" stroke="var(--rule)"/><path d="M0 0v22M30 0v22M60 0v22M90 0v22M120 0v22M150 0v22M180 0v22M210 0v22M240 0v22M270 0v22M300 0v22" stroke="var(--bg)" stroke-width="2"/><path d="M8 34h15" stroke="var(--blue)" stroke-width="3"/><path d="M23 34l-9-5v10z" fill="var(--blue)"/><text class="m" x="33" y="38">u = 0.2U, arrives late at 5τ</text></g>
+<text class="m" x="215" y="318">axial cells along L; inlet left, outlet right</text>
+</g>
+</svg>
+<figcaption>Each annular ring of cells is solved as its own 1-D row along the tube. The outlet RTD is the flow-weighted sum of all rings' arrivals.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" id="first"><div class="wrap">
+<h2>First-order modelling: the time step sets the smearing, and cost climbs steeply</h2>
+<p>The original setup used implicit Euler in time with <code>Gauss linearUpwind</code> in space. Euler adds numerical diffusion, which blurs each arrival time with a Gaussian of width <b>σ = √(dt·t)</b>. At the front, σ = √(dt·τ/2), so halving dt shrinks the smear by only √2.</p>
+<div class="cols">
+<figure><a href="img/a1_euler_dt_rtd_960mm.png"><img src="img/a1_euler_dt_rtd_960mm.png" alt="RTD ramp-up for dt from 0.0002 to 0.00001 s on the 960 mm tube"></a>
+<figcaption>960 mm tube, OpenFOAM. dt from 2×10⁻⁴ to 10⁻⁵ s. The peak rises 1.019 → 1.063 (analytical 1.105) and σ falls from 19 ms to 4.3 ms. Below dt 5×10⁻⁵ a dip appears ahead of the front: <code>linearUpwind</code> ripple on the 0.5 mm axial cells.</figcaption></figure>
+<figure><a href="img/a2_euler_radial_cells_960mm.png"><img src="img/a2_euler_radial_cells_960mm.png" alt="Effect of radial cell count on the RTD at fixed dt"></a>
+<figcaption>Ring model, dt 5×10⁻⁵. Radial cells barely change the rise. With too few cells the tail breaks into a staircase of ring arrivals. The Euler blur hides it when N<sub>r</sub>·√dt ≥ 1.7 (dt in s; for this tube, N<sub>r</sub>·√(dt/τ) ≥ 0.9).</figcaption></figure>
+</div>
+<figure><a href="img/a3_euler_wall_time_960mm.png"><img src="img/a3_euler_wall_time_960mm.png" alt="OpenFOAM wall time per case and runtime prediction"></a>
+<figcaption>OpenFOAM wall time, 0–2 s on 6 cores: 0.4 h at dt 2×10⁻⁴ up to 17.3 h at dt 10⁻⁵ (flow solve + particle run). The particle run follows t = 2.73×10⁻⁹ s × steps × cells<sup>1.3</sup> to within 10%. The ring model computes each of these cases in seconds.</figcaption></figure>
+<div class="cols3">
+<div><h3>Diminishing returns</h3><p class="small">Each halving of dt costs 3–4× more time but raises the peak less each step. At dt 10⁻⁵ the peak is still 3.8% low and the 10–90% rise is 17 ms wide.</p></div>
+<div><h3>No shortcut through the time step</h3><p class="small">The smear builds up over the whole trip (σ² = ∫dt). Coarse-then-fine schedules perform almost like coarse throughout. Fine until the peak has left, then coarse, does work.</p></div>
+<div><h3>Changing only the divergence scheme doesn't help</h3><p class="small">With Euler, every divergence scheme except upwind gave the same L1 (≈ 0.049 on the 300 mm tube). The time scheme had to change.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="schemes"><div class="wrap">
+<h2>Second-order schemes: backward time with a TVD limiter sharpens the front about 5×</h2>
+<p>The ring model screened 4 time schemes × 11 divergence schemes on the 300 mm tube. The three that went forward are summarised here, with Euler + <code>linearUpwind</code> as the baseline.</p>
+<figure><a href="img/b1_scheme_screening_L1.png"><img src="img/b1_scheme_screening_L1.png" alt="L1 error matrix for time and divergence schemes"></a>
+<figcaption>Screening at dt 5×10⁻⁴, Co 0.53. Left: 2000 radial cells (scheme error only). Euler rows are flat near 0.049. backward + vanLeer and backward + vanAlbada reach 0.011. SuperBee diverged at this Co, which led to the Co limit below.</figcaption></figure>
+
+<h3>Same mesh, same time step: second order is clearly sharper</h3>
+<figure style="margin-top:6px"><a href="img/b1b_same_mesh_same_dt_euler_vs_vanleer.png"><img src="img/b1b_same_mesh_same_dt_euler_vs_vanleer.png" alt="Euler + linearUpwind vs backward + vanLeer on identical meshes and time steps"></a>
+<figcaption>Ring model. Euler + linearUpwind (grey) and backward + vanLeer, 1 corrector (blue), on identical meshes and time steps: dt from 5×10⁻⁴ to 10⁻⁵ s at Co 0.53, with radial cells = 0.15/dt. Top: the front. Bottom: error after the front. backward + vanLeer is sharper at every dt. At dt 5×10⁻⁴ it is about as sharp as Euler at dt 10⁻⁵, a 50× smaller step. Euler also carries a slowly decaying error into the tail that vanLeer does not.</figcaption></figure>
+
+<div class="scroll"><table>
+<thead><tr><th>Method (best run)</th><th>dt</th><th>Courant (max)</th><th>Mesh, axial × radial</th><th>Rise start</th><th>Peak</th><th>L1</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td>Euler + linearUpwind</td><td class="n">1e-5 s</td><td class="n">0.084</td><td class="n">4754 × 1061</td><td class="n">−5.2 ms</td><td class="n">+6.5 ms</td><td class="n">0.0068</td><td>Smooth, but smeared ∝ √dt. Stable at any Co; error falls with dt only.</td></tr>
+<tr><td>backward + linearUpwind</td><td class="n">5e-5 s</td><td class="n">0.19</td><td class="n">2127 × 950</td><td class="n">−2.7 ms</td><td class="n">+3.6 ms</td><td class="n">0.0049</td><td>Unbounded: always overshoots (peak +9.5%). Dropped.</td></tr>
+<tr><td>backward + vanLeer, 1 corrector</td><td class="n">1e-5 s</td><td class="n">0.53</td><td class="n">29983 × 2500</td><td class="n">−0.6 ms</td><td class="n">+0.5 ms</td><td class="n">0.00065</td><td>Most accurate. Clean up to Co 0.4 (0 correctors) or 0.53 (1 corrector), but needs Nr ∝ 1/dt: 75 M cells.</td></tr>
+<tr><td>backward + SuperBee</td><td class="n">2.5e-5 s</td><td class="n">0.2</td><td class="n">4526 × 2000</td><td class="n">−0.2 ms</td><td class="n">+0.9 ms</td><td class="n">0.00064</td><td>Sharpest front, with small post-front wiggles at Co 0.15–0.25.</td></tr>
+<tr class="pick"><td><b>backward + SuperBee (recommended)</b></td><td class="n">5e-5 s</td><td class="n">0.085</td><td class="n">962 × 1000</td><td class="n">−1.2 ms</td><td class="n">+3.4 ms</td><td class="n">0.0023</td><td>No visible wiggles; lowest cost by far. OpenFOAM gives the same timings.</td></tr>
+</tbody></table></div>
+
+<div class="cols">
+<figure><a href="img/b2_rtd_same_dt.png"><img src="img/b2_rtd_same_dt.png" alt="Euler, vanLeer and SuperBee RTD at the same dt"></a>
+<figcaption>All three at the same dt = 5×10⁻⁵ s. Euler starts rising about 12 ms early. vanLeer and SuperBee sit on the analytical jump.</figcaption></figure>
+<figure><a href="img/b3_front_timing_best_runs.png"><img src="img/b3_front_timing_best_runs.png" alt="Front timing of each method's best run"></a>
+<figcaption>Front close-up and timing errors for each method's best run, plus the recommended SuperBee run (orange).</figcaption></figure>
+</div>
+<div class="cols">
+<figure><a href="img/b4_ring_vs_openfoam.png"><img src="img/b4_ring_vs_openfoam.png" alt="SuperBee ring model vs OpenFOAM"></a>
+<figcaption>Validation: the recommended SuperBee setup in OpenFOAM and in the ring model. The curves overlap: max |ΔF| = 2.8×10⁻⁵, and L1 0.00230 vs 0.00229.</figcaption></figure>
+<figure><a href="img/b5_wall_time_best_runs.png"><img src="img/b5_wall_time_best_runs.png" alt="OpenFOAM and ring model wall time for the best run of each method"></a>
+<figcaption>Cost. OpenFOAM, flow + particle transport: Euler 83 h, vanLeer 5382 h, SuperBee dt 2.5×10⁻⁵ 77 h (all estimated); recommended SuperBee 2.4 h (measured). Ring model: 3 min to 1 h.</figcaption></figure>
+</div>
+
+<h3>Courant number limits by method</h3>
+<ul>
+<li><b>Euler:</b> no stability limit. Accuracy depends only on dt; L1 0.049 → 0.0068 as Co goes 0.53 → 0.084 with dt.</li>
+<li><b>backward + vanLeer:</b> clean up to Co 0.4 with 0 correctors, or 0.53 with 1 corrector.</li>
+<li><b>backward + SuperBee:</b> stable only at <b>Co ≤ 0.25</b> with 0 correctors (about 0.3 with 1). At 0.275 it overshoots, at 0.3 the peak reaches 20, and at 0.35 it blows up. Co 0.15–0.25 leaves wiggles; <b>0.075–0.1 is clean</b>. A smaller dt does not rescue a too-high Co.</li>
+</ul>
+
+<h3>Real inlet flow matters more than the scheme</h3>
+<div class="cols">
+<div><p>All the runs above imposed fully developed Poiseuille flow. A solved flow with a plug inlet has a 24 mm entrance region. That gives an RTD error of L1 0.061 and a front 8.6 ms late, which is larger than any scheme error here. Use a developed (cyclic-mapped) inlet profile, or account for the entrance region. SuperBee also can't run directly on the plug-inlet flow at this mesh: the local Co near the inlet reaches 4.95.</p></div>
+<figure style="margin-top:0"><a href="img/c1_solved_plug_inlet_flow.png"><img src="img/c1_solved_plug_inlet_flow.png" alt="Solved plug-inlet flow RTD vs Poiseuille"></a>
+<figcaption>Streamline RTD of the solved plug-inlet flow vs imposed Poiseuille (962 × 1000 mesh).</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band" id="conclusion"><div class="wrap">
+<h2>Conclusion: use backward + SuperBee at Courant 0.085, set from dimensionless numbers</h2>
+<div class="cols">
+<div>
+<p>First-order Euler can't be pushed to a sharp front at reasonable cost: the smear only shrinks as √dt. backward + vanLeer is the most accurate but needs about 75 M cells. backward + SuperBee at a low Courant number gives a front within a few ms of the analytical one, with no visible oscillations, in under 2 h of particle transport.</p>
+<div class="slab">
+<h3>Recommended setup (4.9 mm × 300 mm, 0.3 L/min)</h3>
+<ul>
+<li>Schemes: <code>ddt backward</code>, <code>div(phi,T) Gauss SuperBee</code>, <code>nNonOrthogonalCorrectors 0</code></li>
+<li>Time step: dt = 5×10⁻⁵ s (dt/τ = 4.42×10⁻⁵)</li>
+<li>Axial: 962 uniform cells (Δx = 0.312 mm)</li>
+<li>Radial: 1000 cells with "pow-2" arrival-time grading (explained below)</li>
+<li>Result: rise −1.2 ms, peak +3.4 ms, L1 0.0023. OpenFOAM: 40 min flow + 1.7 h particle transport</li>
+</ul>
+</div>
+<h3>What "1000 radial cells, pow 2" means</h3>
+<p>The radial cells are placed by <b>when each ring reaches the outlet</b>, not by evenly spaced radius. A ring at radius r arrives at t = τ / (2(1 − r²/R²)), from τ/2 on the axis to infinity at the wall.</p>
+<ul>
+<li><b>990 graded cells.</b> Arrival times run from τ/2 to 2.05 s (just past the end of the run), spaced as the square ("power 2") of the cell index k: t<sub>k</sub> = τ/2 + (2.05 s − τ/2)·(k/990)². Each edge radius follows from r<sub>k</sub> = R·√(1 − τ/(2t<sub>k</sub>)).</li>
+<li><b>Why squared spacing.</b> Rings arriving just after the front, where E is largest, are tightly packed. Later arrivals in the tail are spread out. This keeps the step-by-step ring arrivals from showing up as noise in E right where it matters.</li>
+<li><b>10 uniform cells at the wall.</b> These cover r/R 0.851 to 1. They arrive after the 2 s run ends, so they are uniform (36.5 µm each).</li>
+<li><b>Resulting cell sizes.</b> About 4 µm at the axis, shrinking to about 0.6 µm at r/R 0.85, then 36.5 µm at the wall.</li>
+<li><b>Generated by</b> <code>make_radial.sh pow 1000 2</code> in the ring-model package. The OpenFOAM package moves a uniform <code>blockMesh</code> onto these edges.</li>
+</ul>
+</div>
+<div>
+<h3 style="margin-top:0">The dimensionless numbers to hold constant</h3>
+<p>With D = 0 and scaling x/L, r/R and t/τ, the transport equation has no physical parameter left. Any tube length or diameter behaves the same if these are kept:</p>
+<div class="scroll"><table>
+<thead><tr><th>Number</th><th>Definition</th><th>Value</th><th>Controls</th></tr></thead>
+<tbody>
+<tr class="pick"><td><b>Courant number</b></td><td>Co = u<sub>max</sub>·dt/Δx = 2U·dt·N<sub>x</sub>/L</td><td class="n"><b>0.085</b><br><span class="small">(0.075–0.1; hard limit 0.25)</span></td><td>Oscillations</td></tr>
+<tr><td>Time step</td><td>dt/τ</td><td class="n">4.42×10⁻⁵</td><td>Front smearing</td></tr>
+<tr><td>Axial cells</td><td>N<sub>x</sub> = Co·(τ/2)/dt</td><td class="n">962</td><td>Follows from the two above</td></tr>
+<tr><td>Radial mesh</td><td>N<sub>r</sub> and the arrival-time grading in t/τ: t<sub>k</sub>/τ = 0.5 + 1.312·(k/990)²</td><td class="n">1000, pow 2</td><td>Gap noise in E, wall region</td></tr>
+</tbody></table></div>
+<p class="small">Only the Courant number decides whether SuperBee oscillates. Use u<sub>max</sub> = 2U, not U, and recompute it from the solved velocity if the flow is not Poiseuille. Keeping dt = 5×10⁻⁵ s on a longer tube also works if N<sub>x</sub> is raised to hold Co, but it costs more. Scale dt with τ instead.</p>
+<p class="small"><b>New tube:</b> τ = πR²L/Q → dt = 4.42×10⁻⁵·τ → N<sub>x</sub> = 962, N<sub>r</sub> = 1000 with the same grading → run to 1.77τ.</p>
+<p class="small mute">Caveats: the Co-only claim rests on the scaling argument plus Co and dt sweeps on one tube; a second geometry has not been run. The pow-2 grading is built from the analytical arrival times. With particle diffusion (D &gt; 0) the Péclet number also enters, but diffusion only damps wiggles.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="run"><div class="wrap">
+<h2>Run it yourself: two ready-to-run packages</h2>
+<p>Both reproduce the recommended setup and were checked from a fresh unzip. Download a zip below, unzip it and follow its README.</p>
+<div class="cols">
+<div class="chart" style="margin-top:6px">
+<h3>C ring model</h3>
+<p class="small"><a href="downloads/ring_model_SuperBee_RTD_4p9mm_300mm.zip" download><b>Download ring_model_SuperBee_RTD_4p9mm_300mm.zip</b></a> (0.9 MB)</p>
+<p class="small">Needs gcc with OpenMP and awk; gnuplot is optional.</p>
+<ul class="small">
+<li><code>bash run.sh</code> compiles, builds the 1000-cell pow-2 radial mesh, runs, and prints L1 and the rise and peak errors.</li>
+<li>About 2 min on 6 threads. The fresh-unzip test reproduced L1 0.00229, rise −1.17 ms and peak +3.38 ms, identical to the original.</li>
+<li>Other schemes: <code>bash run.sh Euler linearUpwind 0 5e-5 2127 950</code> (time, div, correctors, dt, Nx, Nr).</li>
+</ul>
+</div>
+<div class="chart" style="margin-top:6px">
+<h3>OpenFOAM 9 case</h3>
+<p class="small"><a href="downloads/openfoam_SuperBee_RTD_4p9mm_300mm.zip" download><b>Download openfoam_SuperBee_RTD_4p9mm_300mm.zip</b></a> (1.0 MB)</p>
+<p class="small">Contains the case, mesh-grading and velocity scripts, solver source and reference output.</p>
+<ul class="small">
+<li><code>bash Allrun</code> builds the mesh, moves its radial points onto the pow-2 edges, writes the imposed Poiseuille velocity, runs on 6 cores, then analyses the result.</li>
+<li>The full run takes about 1.7 h. <code>ENDTIME=0.001 bash Allrun</code> is a 1-minute setup check, which passed: the velocity field matched the original byte for byte.</li>
+<li>Expected result: L1 0.0023, rise −1.2 ms, peak +3.4 ms.</li>
+</ul>
+</div>
+</div>
+<p class="small mute">Both READMEs explain the radial grading and which lines to change, and how, for another tube diameter, length or flow rate.</p>
+</div></section>
+
+<footer class="band"><div class="wrap small mute">4.9 mm ID silicone tube RTD study, OpenFOAM 9 and C ring model, Oct–Dec 2026. Source: <a href="https://github.com/skhatri0221/F26-Aerosols-URA">github.com/skhatri0221/F26-Aerosols-URA</a>. Click any figure for the full-size image.</div></footer>
+
+<script>
+{
+const D=[
+ {n:"Euler + linearUpwind",s:"dt 1e-5 s, 4754 × 1061",r:-5.2,p:6.5,c:"83 h",cs:"estimated"},
+ {n:"backward + vanLeer, 1 corrector",s:"dt 1e-5 s, 29983 × 2500",r:-0.6,p:0.5,c:"5382 h",cs:"estimated, 75 M cells"},
+ {n:"backward + SuperBee",s:"dt 2.5e-5 s, Co 0.2, 4526 × 2000",r:-0.2,p:0.9,c:"77 h",cs:"estimated"},
+ {n:"backward + SuperBee, recommended",s:"dt 5e-5 s, Co 0.085, 962 × 1000",r:-1.2,p:3.4,c:"2.4 h",cs:"measured",pick:1}
+];
+const lo=-7,hi=8,X=v=>((v-lo)/(hi-lo)*100).toFixed(2)+"%";
+const ticks=[-6,-4,-2,0,2,4,6,8];
+document.getElementById("ax").innerHTML=ticks.map(t=>`<span style="left:${X(t)}">${t>0?"+":""}${t} ms</span>`).join("");
+const f=v=>(v>0?"+":"−")+Math.abs(v).toFixed(1);
+document.getElementById("rows").innerHTML=D.map(d=>`<div class="row${d.pick?" pick":""}">
+<div class="name"><b>${d.n}</b><small>${d.s}</small></div>
+<div class="track">${ticks.map(t=>`<div class="tick" style="left:${X(t)}"></div>`).join("")}<div class="zero" style="left:${X(0)}"></div>
+<div class="span" style="left:${X(d.r)};width:calc(${X(d.p)} - ${X(d.r)})"></div>
+<div class="dot" style="left:${X(d.r)}" title="rise start ${f(d.r)} ms"></div><div class="dot pk" style="left:${X(d.p)}" title="peak ${f(d.p)} ms"></div>
+<span class="lab" style="left:${X(d.r)};transform:translateX(-100%)">${f(d.r)}</span><span class="lab" style="left:${X(d.p)};transform:none">${f(d.p)}</span></div>
+<div class="cost"><b>${d.c}</b><small>${d.cs}</small></div></div>`).join("");
+}
+</script>
+</body>
+</html>
