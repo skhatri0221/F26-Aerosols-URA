@@ -16,3 +16,5 @@ A one-page summary of the residence-time distribution (RTD) and front-smearing s
 Ready-to-run packages are in docs/downloads/. Each zip has its own README.
 - ring_model_SuperBee_RTD_4p9mm_300mm.zip: the C ring model. `bash run.sh` takes about 2 min and needs gcc and awk.
 - openfoam_SuperBee_RTD_4p9mm_300mm.zip: the OpenFOAM 9 case. `bash Allrun` takes about 1.7 h on 6 cores.
+
+Website: https://skhatri0221.github.io/F26-Aerosols-URA/
